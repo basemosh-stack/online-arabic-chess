@@ -1,0 +1,12 @@
+{
+  "name": "online-arabic-chess",
+  "version": "1.0.0",
+  "description": "Real-time multiplayer Arabic chess with WebSocket rooms, synced clocks, chat, P2P WebRTC fallback, and AI opponent (zero dependencies).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

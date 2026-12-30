@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>شطرنج أونلاين — العب مع أصدقائك</title>
+  <meta name="description" content="العب شطرنج أونلاين مباشرة مع أصدقائك عبر رابط دعوة واحد، أو بدون سيرفر عبر WebRTC، أو ضد الذكاء الاصطناعي." />
+  <link rel="stylesheet" href="/style.css" onerror="this.onerror=null;this.href='./style.css';" />
+</head>
+<body data-board-theme="wood">
+  <div id="drag-ghost"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <div class="container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 45 45">
+            <path d="M22,10 C32.5,11 38.5,18 38,39 L15,39 C15,30 25,32.5 23,18" fill="currentColor" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M24,18 C24.38,20.91 18.45,25.37 16,27 C13,29 13.18,31.34 11,31 C9.958,30.06 12.41,27.96 11,28 C10,28 11.19,29.23 10,30 C9,30 5.997,31 6,26 C6,24 12,14 12,14 C12,14 13.89,12.1 14,10.5 C13.27,9.506 13.5,8.5 13.5,7.5 C14.5,6.5 16.5,10 16.5,10 L18.5,10 C18.5,10 19.28,8.008 21,7 C22,7 22,10 22,10" fill="currentColor" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">شطرنج أونلاين</h1>
+          <p id="header-status" class="brand-sub">أنشئ غرفة وأرسل الرابط لأي صديق</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="conn-badge" class="mode-badge">
+          <span id="conn-dot" class="status-dot"></span>
+          <span id="conn-text">جاري الفحص...</span>
+        </span>
+        <button id="btn-home" class="btn btn-sm hidden">الرئيسية</button>
+        <button id="btn-sound" class="btn btn-sm" title="تشغيل/كتم الصوت">🔊</button>
+        <button id="btn-ui-theme" class="btn btn-sm" title="الوضع الفاتح/الداكن">◐</button>
+      </div>
+    </header>
+
+    <!-- LOBBY VIEW -->
+    <section id="lobby-view" class="lobby-wrap">
+      <div class="lobby-grid">
+        <!-- Create Online Room -->
+        <div class="card">
+          <h2 class="card-title">العب مع صديق أونلاين</h2>
+          <p id="create-desc" class="card-desc">أنشئ غرفة خاصة وأرسل الرابط لصديقك عبر واتساب أو تيليجرام لبدء اللعب فوراً.</p>
+
+          <div class="field">
+            <label for="player-name-input">اسمك (اختياري)</label>
+            <input id="player-name-input" class="input" type="text" maxlength="24" placeholder="مثال: أحمد" />
+          </div>
+
+          <div class="field">
+            <label>اختر لونك</label>
+            <div class="seg seg-3" id="lobby-color-seg">
+              <button type="button" class="seg-btn active" data-val="w">أبيض</button>
+              <button type="button" class="seg-btn" data-val="b">أسود</button>
+              <button type="button" class="seg-btn" data-val="random">عشوائي</button>
+            </div>
+          </div>
+
+          <div class="field" id="time-control-field">
+            <label>الوقت لكل لاعب</label>
+            <div class="seg seg-5" id="lobby-time-seg">
+              <button type="button" class="seg-btn" data-base="0" data-inc="0">مفتوح</button>
+              <button type="button" class="seg-btn" data-base="60" data-inc="0">1+0</button>
+              <button type="button" class="seg-btn" data-base="180" data-inc="2">3+2</button>
+              <button type="button" class="seg-btn active" data-base="300" data-inc="0">5+0</button>
+              <button type="button" class="seg-btn" data-base="600" data-inc="0">10+0</button>
+            </div>
+          </div>
+
+          <button id="btn-create-room" class="btn btn-primary btn-lg">إنشاء غرفة والحصول على الرابط</button>
+
+          <!-- P2P Serverless Fallback Panel -->
+          <div id="p2p-panel" class="p2p-box hidden">
+            <p class="p2p-step">وضع الاتصال المباشر بدون سيرفر (WebRTC P2P)</p>
+            <p class="card-desc" style="margin-bottom:8px;">
+              لم يتم اكتشاف سيرفر غرف، لذا يمكنك اللعب مباشرة مع صديقك بتبادل كودَي الدعوة والرد (تشفير مباشر من جهاز إلى جهاز).
+            </p>
+            <div style="display:grid; gap:8px;">
+              <button id="btn-p2p-host" class="btn btn-primary btn-sm">1. إنشاء كود دعوة جديد</button>
+              <div id="p2p-offer-wrap" class="hidden">
+                <label style="font-size:0.75rem;color:var(--text-muted);display:block;margin-bottom:4px;">أرسل هذا الكود لصديقك:</label>
+                <textarea id="p2p-offer-out" class="textarea" readonly></textarea>
+                <div style="display:flex;gap:6px;margin-top:6px;">
+                  <button id="btn-p2p-copy-offer" class="btn btn-sm">نسخ كود الدعوة</button>
+                </div>
+                <label style="font-size:0.75rem;color:var(--text-muted);display:block;margin:10px 0 4px;">الصق كود الرد الذي أرسله صديقك:</label>
+                <textarea id="p2p-answer-in" class="textarea" placeholder="الصق كود الرد هنا..."></textarea>
+                <button id="btn-p2p-finish" class="btn btn-primary btn-sm" style="margin-top:6px;width:100%;">إكمال الاتصال وبدء اللعب</button>
+              </div>
+              <hr class="divider" style="margin:6px 0;" />
+              <label style="font-size:0.75rem;color:var(--text-muted);display:block;">هل وصلك كود دعوة من صديقك؟ الصقه هنا:</label>
+              <textarea id="p2p-offer-in" class="textarea" placeholder="الصق كود الدعوة هنا..."></textarea>
+              <button id="btn-p2p-join" class="btn btn-sm">توليد كود الرد والانضمام</button>
+              <div id="p2p-answer-wrap" class="hidden">
+                <label style="font-size:0.75rem;color:var(--text-muted);display:block;margin-bottom:4px;">أرسل كود الرد هذا لصديقك وسيبدأ اللعب تلقائياً:</label>
+                <textarea id="p2p-answer-out" class="textarea" readonly></textarea>
+                <button id="btn-p2p-copy-answer" class="btn btn-primary btn-sm" style="margin-top:6px;">نسخ كود الرد</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right column: Join Room + Play AI -->
+        <div style="display:grid; gap:16px; align-content:start;">
+          <div class="card" id="join-room-card">
+            <h2 class="card-title">الانضمام لغرفة صديق</h2>
+            <p class="card-desc">أدخل رمز الغرفة (6 أحرف) أو الصق رابط الدعوة كاملاً.</p>
+            <div class="join-row">
+              <input id="join-code-input" class="input" type="text" placeholder="مثال: K7M2P9" style="direction:ltr;text-transform:uppercase;" />
+              <button id="btn-join-room" class="btn btn-primary">انضمام</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">العب ضد الذكاء الاصطناعي</h2>
+            <p class="card-desc">تدرّب بمفردك قبل تحدي أصدقائك — 4 مستويات مع تلميحات وتراجع.</p>
+            <div class="field">
+              <label>مستوى الصعوبة</label>
+              <div class="seg seg-4" id="lobby-ai-level">
+                <button type="button" class="seg-btn" data-level="1">سهل</button>
+                <button type="button" class="seg-btn active" data-level="2">متوسط</button>
+                <button type="button" class="seg-btn" data-level="3">قوي</button>
+                <button type="button" class="seg-btn" data-level="4">خبير</button>
+              </div>
+            </div>
+            <button id="btn-play-ai" class="btn btn-lg">بدء مباراة ضد الكمبيوتر</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME VIEW -->
+    <section id="game-view" class="game-layout hidden">
+      <!-- Board Column -->
+      <div class="board-col">
+        <!-- Waiting / Invite Link Banner -->
+        <div id="invite-banner" class="invite-banner hidden">
+          <div class="invite-top">
+            <span style="display:flex;align-items:center;gap:8px;">
+              <span class="status-dot warn pulse"></span>
+              <span>في انتظار انضمام صديقك...</span>
+            </span>
+            <span id="room-code-badge" class="mode-badge" style="direction:ltr;font-family:monospace;">------</span>
+          </div>
+          <div class="invite-link-row">
+            <input id="invite-url-input" class="input" type="text" readonly />
+            <button id="btn-copy-invite" class="btn btn-primary btn-sm">نسخ الرابط</button>
+          </div>
+          <div class="invite-actions">
+            <button id="btn-share-native" class="btn btn-sm">مشاركة</button>
+            <a id="btn-share-wa" class="btn btn-sm" target="_blank" rel="noopener noreferrer">إرسال عبر واتساب</a>
+            <a id="btn-share-tg" class="btn btn-sm" target="_blank" rel="noopener noreferrer">تيليجرام</a>
+          </div>
+        </div>
+
+        <!-- Top Player Bar -->
+        <div class="player-bar">
+          <div class="player-info">
+            <span id="top-dot" class="status-dot"></span>
+            <span id="top-name" class="player-name">المنافس</span>
+            <span id="top-tag" class="player-tag">الأسود</span>
+          </div>
+          <div class="player-right">
+            <div id="top-captured" class="captured"></div>
+            <span id="top-adv" class="mat-adv"></span>
+            <span id="top-clock" class="clock hidden">05:00</span>
+          </div>
+        </div>
+
+        <!-- Board -->
+        <div class="board-frame">
+          <div id="board-container" class="board-container">
+            <div id="board" class="chess-grid"></div>
+            <svg id="hint-overlay" viewBox="0 0 800 800" class="hidden"></svg>
+            <div id="anim-piece"></div>
+
+            <!-- Promotion Modal -->
+            <div id="promo-modal" class="overlay hidden">
+              <div class="modal-card">
+                <h3 style="margin:0;font-size:0.95rem;">اختر قطعة الترقية</h3>
+                <div id="promo-choices" class="promo-grid"></div>
+                <button id="promo-cancel" class="btn btn-sm" style="width:100%;">إلغاء</button>
+              </div>
+            </div>
+
+            <!-- Game Over Modal -->
+            <div id="gameover-overlay" class="overlay hidden">
+              <div class="modal-card">
+                <div id="go-emoji" style="font-size:2.1rem;line-height:1.2;">🏆</div>
+                <h2 id="go-title" style="margin:6px 0 4px;font-size:1.15rem;">انتهت المباراة</h2>
+                <p id="go-sub" style="margin:0 0 14px;font-size:0.82rem;color:var(--text-muted);"></p>
+                <div style="display:flex;gap:8px;">
+                  <button id="go-rematch" class="btn btn-primary" style="flex:1;">إعادة المباراة</button>
+                  <button id="go-close" class="btn">عرض الرقعة</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Player Bar -->
+        <div class="player-bar">
+          <div class="player-info">
+            <span id="bot-dot" class="status-dot"></span>
+            <span id="bot-name" class="player-name">أنت</span>
+            <span id="bot-tag" class="player-tag">الأبيض</span>
+          </div>
+          <div class="player-right">
+            <div id="bot-captured" class="captured"></div>
+            <span id="bot-adv" class="mat-adv"></span>
+            <span id="bot-clock" class="clock hidden">05:00</span>
+          </div>
+        </div>
+
+        <!-- Review Banner -->
+        <div id="review-banner" class="review-banner hidden">
+          <span style="color:var(--text-muted);">معاينة نقلة سابقة</span>
+          <button id="btn-live" class="btn btn-primary btn-sm">العودة للوضع الحالي</button>
+        </div>
+      </div>
+
+      <!-- Side Panel -->
+      <aside class="side-col">
+        <!-- Draw / Rematch Offer Alerts -->
+        <div id="offer-banner" class="offer-banner hidden">
+          <span id="offer-text"></span>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-offer-accept" class="btn btn-primary btn-sm" style="flex:1;">موافقة</button>
+            <button id="btn-offer-decline" class="btn btn-sm" style="flex:1;">رفض</button>
+          </div>
+        </div>
+
+        <!-- Eval & Status -->
+        <div class="side-card">
+          <div class="side-head">
+            <span>مؤشر الأفضلية</span>
+            <span id="eval-label" style="font-family:monospace;direction:ltr;color:var(--text);">0.0</span>
+          </div>
+          <div class="eval-track">
+            <div id="eval-fill" class="eval-fill" style="width:50%;"></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px;">
+            <span id="opening-name" style="font-size:0.74rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">بداية المباراة</span>
+            <div class="theme-swatches" title="نمط الرقعة">
+              <button class="swatch-btn active" data-board-theme="wood" style="background:linear-gradient(135deg,#f0d9b5 50%,#b58863 50%);"></button>
+              <button class="swatch-btn" data-board-theme="green" style="background:linear-gradient(135deg,#eeeed2 50%,#769656 50%);"></button>
+              <button class="swatch-btn" data-board-theme="slate" style="background:linear-gradient(135deg,#e2e8f0 50%,#64748b 50%);"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Moves & Actions -->
+        <div class="side-card">
+          <div class="side-head">
+            <span>سجل النقلات</span>
+            <div style="display:flex;gap:4px;direction:ltr;">
+              <button id="nav-first" class="btn btn-sm" style="padding:2px 7px;">&laquo;</button>
+              <button id="nav-prev" class="btn btn-sm" style="padding:2px 7px;">&lsaquo;</button>
+              <button id="nav-next" class="btn btn-sm" style="padding:2px 7px;">&rsaquo;</button>
+              <button id="nav-last" class="btn btn-sm" style="padding:2px 7px;">&raquo;</button>
+            </div>
+          </div>
+          <div id="moves-list" class="moves-list">
+            <p class="muted-center" style="direction:rtl;">لا توجد نقلات بعد</p>
+          </div>
+          <div class="action-grid">
+            <button id="btn-flip" class="btn btn-sm">تدوير الرقعة</button>
+            <button id="btn-copy-pgn" class="btn btn-sm">نسخ PGN</button>
+            <button id="btn-undo" class="btn btn-sm hidden">تراجع</button>
+            <button id="btn-hint" class="btn btn-sm hidden">تلميح</button>
+            <button id="btn-draw" class="btn btn-sm">عرض تعادل</button>
+            <button id="btn-resign" class="btn btn-danger btn-sm">استسلام</button>
+            <button id="btn-rematch" class="btn btn-primary btn-sm hidden" style="grid-column:span 2;">إعادة المباراة</button>
+            <button id="btn-copy-link-side" class="btn btn-sm hidden" style="grid-column:span 2;">نسخ رابط الدعوة</button>
+          </div>
+        </div>
+
+        <!-- Live Chat (Online & P2P only) -->
+        <div id="chat-card" class="side-card hidden">
+          <div class="side-head">
+            <span>الدردشة المباشرة</span>
+            <span id="spectator-count" style="font-size:0.72rem;"></span>
+          </div>
+          <div id="chat-messages" class="chat-messages">
+            <p class="muted-center">أرسل رسالة لصديقك هنا...</p>
+          </div>
+          <div class="quick-replies">
+            <button type="button" class="chip" data-msg="بالتوفيق! 🤝">بالتوفيق!</button>
+            <button type="button" class="chip" data-msg="نقلة رائعة! 👏">نقلة رائعة!</button>
+            <button type="button" class="chip" data-msg="شكراً على اللعب!">شكراً!</button>
+          </div>
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" class="input" type="text" maxlength="240" placeholder="اكتب رسالة..." />
+            <button type="submit" class="btn btn-primary btn-sm">إرسال</button>
+          </form>
+        </div>
+      </aside>
+    </section>
+  </div>
+
+  <script src="/chess-engine.js" onerror="this.onerror=null;this.src='./chess-engine.js';"></script>
+  <script src="/app.js" onerror="this.onerror=null;this.src='./app.js';"></script>
+</body>
+</html>
